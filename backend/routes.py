@@ -2,6 +2,8 @@ from flask import request, jsonify
 from app import app
 from database import db, cursor
 from ml.predict import predict_fraud
+from graph.graph_builder import add_transaction
+from graph.fraud_detector import detect_cycles
 
 
 @app.route("/")
@@ -59,11 +61,21 @@ def create_transaction():
 
     db.commit()
 
+    add_transaction(
+    sender,
+    receiver,
+    amount
+    )
+
+    graph_result = detect_cycles()
+
     return jsonify({
-        "message": "Transaction processed successfully",
-        "sender": sender,
-        "receiver": receiver,
-        "amount": amount,
-        "fraud_score": fraud_score,
-        "is_fraud": is_fraud
-    })
+    "message": "Transaction processed successfully",
+    "sender": sender,
+    "receiver": receiver,
+    "amount": amount,
+    "fraud_score": fraud_score,
+    "is_fraud": is_fraud,
+    "cycle_found": graph_result["cycle_found"],
+    "cycles": graph_result["cycles"]
+})
