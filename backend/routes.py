@@ -1,6 +1,8 @@
 from flask import request, jsonify
 from app import app
 from database import db, cursor
+from ml.predict import predict_fraud
+
 
 @app.route("/")
 def home():
@@ -8,6 +10,7 @@ def home():
         "project": "Financial Fraud Intelligence Engine",
         "status": "running"
     }
+
 
 @app.route("/transaction", methods=["POST"])
 def create_transaction():
@@ -18,19 +21,49 @@ def create_transaction():
     receiver = data["receiver"]
     amount = data["amount"]
 
+    hour = data["hour"]
+    transactions_per_day = data["transactions_per_day"]
+
+    # ML Prediction
+    result = predict_fraud(
+        amount=amount,
+        hour=hour,
+        transactions_per_day=transactions_per_day
+    )
+
+    fraud_score = result["fraud_probability"]
+    is_fraud = result["is_fraud"]
+
     query = """
     INSERT INTO transactions
-    (sender, receiver, amount)
-    VALUES (%s, %s, %s)
+    (
+        sender,
+        receiver,
+        amount,
+        fraud_score,
+        is_fraud
+    )
+    VALUES (%s, %s, %s, %s, %s)
     """
 
     cursor.execute(
         query,
-        (sender, receiver, amount)
+        (
+            sender,
+            receiver,
+            amount,
+            fraud_score,
+            is_fraud
+        )
     )
 
     db.commit()
 
     return jsonify({
-        "message": "Transaction stored successfully"
+        "message": "Transaction processed successfully",
+        "sender": sender,
+        "receiver": receiver,
+        "amount": amount,
+        "fraud_score": fraud_score,
+        "is_fraud": is_fraud
     })
